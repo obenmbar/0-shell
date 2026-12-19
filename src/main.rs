@@ -1,27 +1,35 @@
 use std::io::{self, Write};
 mod parser;
-use parser::parse_input;
+use parser::{ParseResult, parse_input};
 fn main() {
+    let mut buffer = String::new();
+
     loop {
-        print!("$ ");
+        if buffer.is_empty() {
+            print!("$ ");
+        } else {
+            print!("> ");
+        }
 
-        let _ =  io::stdout().flush();
+        let _ = io::stdout().flush();
 
-        let mut input = String::new();
-
-        match io::stdin().read_line(&mut input) {
+        match io::stdin().read_line(&mut buffer) {
             Ok(0) => {
-               println!();
+                println!();
                 break;
             }
-            Ok(_) => {
-                 if let Some((cmd,args)) =  parse_input(&input) {
-                     if cmd == "exit" {
+            Ok(_) => match parse_input(&buffer) {
+                ParseResult::Incomplete => continue,
+                ParseResult::Empty => buffer.clear(),
+                ParseResult::Complete(cmd, args) => {
+                    buffer.clear();
+                    if cmd == "exit" {
                         break;
-                     }
-                       println!("Command: {} | Args: {:?}", cmd, args);
-                 }
-            }
+                    } else {
+                        println!("cmd: {:?} | args: {:?}", cmd, args);
+                    }
+                }
+            },
             Err(e) => {
                 eprintln!("Error reading input: {}", e);
                 break;
