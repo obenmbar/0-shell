@@ -1,5 +1,6 @@
 use std::io::{self, Write};
-
+mod parser;
+use parser::parse_input;
 fn main() {
     loop {
         print!("$ ");
@@ -14,11 +15,12 @@ fn main() {
                 break;
             }
             Ok(_) => {
-                let line = input.trim();
-                if line == "exit" {
-                    break;
-                }
-                eprintln!("You typed: {}", line);
+                 if let Some((cmd,args)) =  parse_input(&input) {
+                     if cmd == "exit" {
+                        break;
+                     }
+                       println!("Command: {} | Args: {:?}", cmd, args);
+                 }
             }
             Err(e) => {
                 eprintln!("Error reading input: {}", e);
