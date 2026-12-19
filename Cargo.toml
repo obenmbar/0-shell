@@ -4,3 +4,18 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+libc = "0.2"
+
+[workspace]
+members = [
+    ".",
+    "bins/echo",
+    "bins/pwd",
+    "bins/ls",
+    "bins/cat",
+    "bins/cp",
+    "bins/rm",
+    "bins/mv",
+    "bins/mkdir",
+]
+resolver = "2"
