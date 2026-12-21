@@ -1,8 +1,13 @@
-use std::io::{self, Write};
 mod parser;
+mod executor;
+mod builtins;
+use executor::execute;
+
 use parser::{ParseResult, parse_input};
+use std::io::{self, Write};
 fn main() {
     let mut buffer = String::new();
+      let mut old_pwd: Option<String> = None;
 
     loop {
         if buffer.is_empty() {
@@ -22,11 +27,9 @@ fn main() {
                 ParseResult::Incomplete => continue,
                 ParseResult::Empty => buffer.clear(),
                 ParseResult::Complete(cmd, args) => {
-                    buffer.clear();
-                    if cmd == "exit" {
+                    buffer.clear(); 
+                    if execute(&cmd, &args,&mut old_pwd) {
                         break;
-                    } else {
-                        println!("cmd: {:?} | args: {:?}", cmd, args);
                     }
                 }
             },
