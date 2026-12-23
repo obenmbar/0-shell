@@ -1,3 +1,8 @@
+use std::env;
+
 fn main() {
-    println!("hhh")
+    match env::current_dir() {
+        Ok(path) =>  println!("{}",path.display()),
+        Err(e) => eprintln!("pwd: {}",e)
+    }
 }

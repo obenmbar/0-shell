@@ -46,6 +46,7 @@ pub fn cd(args: &[String], old_pwd: &mut Option<String>) {
 
     
      *old_pwd = current;
+     
     if print_path {
         println!("{}", target)
     }
