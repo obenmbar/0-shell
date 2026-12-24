@@ -1,3 +1,6 @@
+use std::env;
 fn main() {
-    println!("hhh")
+    let args =  env::args().skip(1).collect::<Vec<String>>();
+
+    println!("{}",args.join(" "));
 }
