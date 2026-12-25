@@ -22,3 +22,6 @@ redirection (`<`, `>`, `>>`), and command separators (`;`). `cd` and `exit` run
 in the shell process. It currently does not perform variable or glob expansion.
 
 Run the workspace tests with `cargo test --workspace`.
+
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/obenmbar/0-shell?utm_source=readme&utm_medium=badge)
