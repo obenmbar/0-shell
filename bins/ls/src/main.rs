@@ -1,3 +1,9 @@
+use std::fs;
+
 fn main() {
-    println!("hhh")
+    let entries = fs::read_dir(".").unwrap();
+
+    for entry in entries {
+        println!("{:?}", entry.unwrap().path());
+    }
 }
