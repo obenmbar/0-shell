@@ -13,8 +13,8 @@ fn main() {
                 eprintln!("cat: {}", e);
                 std::process::exit(1);
             }
-            return;
-        }
+        } 
+          return;
     }
 
     let mut has_error = false;
@@ -51,5 +51,5 @@ fn main() {
       if has_error {
         std::process::exit(1);
       }
-      
+
 }
