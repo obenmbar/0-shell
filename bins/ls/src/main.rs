@@ -1,7 +1,20 @@
 use std::cmp::Ordering;
 use std::env;
-use std::fs;
+use std::fs::{self, Metadata};
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
+
+use chrono::{DateTime, Local};
+use users::{get_group_by_gid, get_user_by_uid};
+
+const S_IFMT: u32 = 0o170000;
+const S_IFSOCK: u32 = 0o140000;
+const S_IFLNK: u32 = 0o120000;
+const S_IFREG: u32 = 0o100000;
+const S_IFBLK: u32 = 0o060000;
+const S_IFDIR: u32 = 0o040000;
+const S_IFCHR: u32 = 0o020000;
+const S_IFIFO: u32 = 0o010000;
 
 fn main() {
     let args = env::args().skip(1).collect::<Vec<String>>();
@@ -16,6 +29,101 @@ fn ls_cmp(left: &str, right: &str) -> Ordering {
     strip_dot(left)
         .to_lowercase()
         .cmp(&strip_dot(right).to_lowercase())
+}
+
+fn file_type_char(meta: &Metadata) -> char {
+    match meta.mode() & S_IFMT {
+        S_IFDIR => 'd',
+        S_IFREG => '-',
+        S_IFLNK => 'l',
+        S_IFBLK => 'b',
+        S_IFCHR => 'c',
+        S_IFIFO => 'p',
+        S_IFSOCK => 's',
+        _ => '?',
+    }
+}
+
+fn permissions_string(meta: &Metadata, _path: &Path) -> String {
+    let mode = meta.mode();
+    let mut permissions = String::with_capacity(9);
+
+    for (read, write, execute) in [
+        (0o400, 0o200, 0o100),
+        (0o040, 0o020, 0o010),
+        (0o004, 0o002, 0o001),
+    ] {
+        permissions.push(if mode & read != 0 { 'r' } else { '-' });
+        permissions.push(if mode & write != 0 { 'w' } else { '-' });
+        permissions.push(if mode & execute != 0 { 'x' } else { '-' });
+    }
+
+    permissions
+}
+
+fn user_name(meta: &Metadata) -> String {
+    get_user_by_uid(meta.uid())
+        .map(|user| user.name().to_string_lossy().into_owned())
+        .unwrap_or_else(|| meta.uid().to_string())
+}
+
+fn group_name(meta: &Metadata) -> String {
+    get_group_by_gid(meta.gid())
+        .map(|group| group.name().to_string_lossy().into_owned())
+        .unwrap_or_else(|| meta.gid().to_string())
+}
+
+fn format_mtime(meta: &Metadata) -> String {
+    match meta.modified() {
+        Ok(modified) => DateTime::<Local>::from(modified)
+            .format("%b %e %H:%M")
+            .to_string(),
+        Err(_) => "-".to_string(),
+    }
+}
+
+fn device_major(device: u64) -> u64 {
+    ((device >> 8) & 0xfff) | ((device >> 32) & 0xfffff000)
+}
+
+fn device_minor(device: u64) -> u64 {
+    (device & 0xff) | ((device >> 12) & 0xffffff00)
+}
+
+fn size_or_rdev(meta: &Metadata) -> String {
+    let file_type = meta.file_type();
+    if file_type.is_block_device() || file_type.is_char_device() {
+        format!(
+            "{}, {}",
+            device_major(meta.rdev()),
+            device_minor(meta.rdev())
+        )
+    } else {
+        meta.size().to_string()
+    }
+}
+
+fn long_format_line(name: &str, meta: &Metadata, path: &Path) -> String {
+    let permissions = format!("{}{}", file_type_char(meta), permissions_string(meta, path));
+    let link_target = if meta.file_type().is_symlink() {
+        fs::read_link(path)
+            .map(|target| format!(" -> {}", target.display()))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    format!(
+        "{} {:>2} {} {} {:>6} {} {}{}\n",
+        permissions,
+        meta.nlink(),
+        user_name(meta),
+        group_name(meta),
+        size_or_rdev(meta),
+        format_mtime(meta),
+        name,
+        link_target
+    )
 }
 
 fn ls(args: &[String]) -> String {
@@ -47,16 +155,20 @@ fn ls(args: &[String]) -> String {
         targets.push(".");
     }
 
-    let _ = (long_format, classify);
+    let _ = classify;
 
     for target in targets {
         let target_path = Path::new(target);
 
         if target_path.is_file() || target_path.is_symlink() {
             match fs::symlink_metadata(target_path) {
-                Ok(_) => {
-                    output.push_str(target);
-                    output.push('\n');
+                Ok(metadata) => {
+                    if long_format {
+                        output.push_str(&long_format_line(target, &metadata, target_path));
+                    } else {
+                        output.push_str(target);
+                        output.push('\n');
+                    }
                 }
                 Err(error) => {
                     eprintln!("ls: {}: {}", target, error);
@@ -111,9 +223,21 @@ fn ls(args: &[String]) -> String {
 
         collected_entries.sort_by(|left, right| ls_cmp(&left.0, &right.0));
 
-        for (name, _, _) in collected_entries {
-            output.push_str(&name);
-            output.push('\n');
+        if long_format {
+            let total_blocks: u64 = collected_entries
+                .iter()
+                .map(|(_, _, metadata)| metadata.blocks())
+                .sum();
+            output.push_str(&format!("total {}\n", total_blocks));
+
+            for (name, path, metadata) in collected_entries {
+                output.push_str(&long_format_line(&name, &metadata, &path));
+            }
+        } else {
+            for (name, _, _) in collected_entries {
+                output.push_str(&name);
+                output.push('\n');
+            }
         }
     }
 
