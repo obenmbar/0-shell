@@ -155,6 +155,7 @@ fn ls(args: &[String]) -> String {
         targets.push(".");
     }
 
+    let show_headers = targets.len() > 1;
     let _ = classify;
 
     for target in targets {
@@ -163,6 +164,9 @@ fn ls(args: &[String]) -> String {
         if target_path.is_file() || target_path.is_symlink() {
             match fs::symlink_metadata(target_path) {
                 Ok(metadata) => {
+                    if show_headers {
+                        output.push_str(&format!("{}:\n", target));
+                    }
                     if long_format {
                         output.push_str(&long_format_line(target, &metadata, target_path));
                     } else {
@@ -184,6 +188,10 @@ fn ls(args: &[String]) -> String {
                 continue;
             }
         };
+
+        if show_headers {
+            output.push_str(&format!("{}:\n", target));
+        }
 
         let mut collected_entries: Vec<(String, PathBuf, fs::Metadata)> = Vec::new();
 
@@ -241,5 +249,5 @@ fn ls(args: &[String]) -> String {
         }
     }
 
-    output
+    output.trim_end_matches('\n').to_string()
 }
