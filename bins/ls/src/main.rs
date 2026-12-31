@@ -44,6 +44,29 @@ fn file_type_char(meta: &Metadata) -> char {
     }
 }
 
+fn classify_suffix(meta: &Metadata) -> Option<char> {
+    let mode = meta.mode();
+    match mode & S_IFMT {
+        S_IFDIR => Some('/'),
+        S_IFLNK => Some('@'),
+        S_IFIFO => Some('|'),
+        S_IFSOCK => Some('='),
+        S_IFREG if mode & 0o111 != 0 => Some('*'),
+        _ => None,
+    }
+}
+
+fn classified_name(name: &str, meta: &Metadata, classify: bool) -> String {
+    if !classify {
+        return name.to_string();
+    }
+
+    match classify_suffix(meta) {
+        Some(suffix) => format!("{}{}", name, suffix),
+        None => name.to_string(),
+    }
+}
+
 fn permissions_string(meta: &Metadata, _path: &Path) -> String {
     let mode = meta.mode();
     let mut permissions = String::with_capacity(9);
@@ -103,11 +126,27 @@ fn size_or_rdev(meta: &Metadata) -> String {
     }
 }
 
-fn long_format_line(name: &str, meta: &Metadata, path: &Path) -> String {
+fn long_format_line(name: &str, meta: &Metadata, path: &Path, classify: bool) -> String {
     let permissions = format!("{}{}", file_type_char(meta), permissions_string(meta, path));
+    let display_name = if meta.file_type().is_symlink() {
+        name.to_string()
+    } else {
+        classified_name(name, meta, classify)
+    };
     let link_target = if meta.file_type().is_symlink() {
         fs::read_link(path)
-            .map(|target| format!(" -> {}", target.display()))
+            .map(|target| {
+                let suffix = if classify {
+                    fs::metadata(path)
+                        .ok()
+                        .and_then(|target_meta| classify_suffix(&target_meta))
+                        .map(|kind| kind.to_string())
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                };
+                format!(" -> {}{}", target.display(), suffix)
+            })
             .unwrap_or_default()
     } else {
         String::new()
@@ -121,7 +160,7 @@ fn long_format_line(name: &str, meta: &Metadata, path: &Path) -> String {
         group_name(meta),
         size_or_rdev(meta),
         format_mtime(meta),
-        name,
+        display_name,
         link_target
     )
 }
@@ -156,7 +195,6 @@ fn ls(args: &[String]) -> String {
     }
 
     let show_headers = targets.len() > 1;
-    let _ = classify;
 
     for target in targets {
         let target_path = Path::new(target);
@@ -168,9 +206,9 @@ fn ls(args: &[String]) -> String {
                         output.push_str(&format!("{}:\n", target));
                     }
                     if long_format {
-                        output.push_str(&long_format_line(target, &metadata, target_path));
+                        output.push_str(&long_format_line(target, &metadata, target_path, classify));
                     } else {
-                        output.push_str(target);
+                        output.push_str(&classified_name(target, &metadata, classify));
                         output.push('\n');
                     }
                 }
@@ -239,11 +277,11 @@ fn ls(args: &[String]) -> String {
             output.push_str(&format!("total {}\n", total_blocks));
 
             for (name, path, metadata) in collected_entries {
-                output.push_str(&long_format_line(&name, &metadata, &path));
+                output.push_str(&long_format_line(&name, &metadata, &path, classify));
             }
         } else {
-            for (name, _, _) in collected_entries {
-                output.push_str(&name);
+            for (name, _, metadata) in collected_entries {
+                output.push_str(&classified_name(&name, &metadata, classify));
                 output.push('\n');
             }
         }

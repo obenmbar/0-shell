@@ -21,14 +21,14 @@ Compared against GNU `ls` with `LC_ALL=C`:
 
 ## Mandatory Fixes
 
-- [ ] **Implement `-F` classification.** `classify` is currently parsed and then discarded with `let _ = classify;` (`bins/ls/src/main.rs:142`, `bins/ls/src/main.rs:159`).
-  - [ ] Append `/` for directories.
-  - [ ] Append `*` for executable regular files.
-  - [ ] Append `@` for symbolic links (even when broken).
-  - [ ] Append `|` for FIFOs.
-  - [ ] Append `=` for sockets.
-  - [ ] Apply suffixes to directory entries, single-file operands, and `-l` output.
-  - [ ] In `-lF`, classify a symlink target when it resolves to a directory (for example `link -> dir/`).
+- [x] **Implement `-F` classification.** `classify` is currently parsed and then discarded with `let _ = classify;` (`bins/ls/src/main.rs:142`, `bins/ls/src/main.rs:159`).
+  - [x] Append `/` for directories.
+  - [x] Append `*` for executable regular files.
+  - [x] Append `@` for symbolic links (even when broken).
+  - [x] Append `|` for FIFOs.
+  - [x] Append `=` for sockets.
+  - [x] Apply suffixes to directory entries, single-file operands, and `-l` output.
+  - [x] In `-lF`, classify a symlink target when it resolves to a directory (for example `link -> dir/`).
 - [ ] **Handle symlink-to-directory operands like Unix `ls`.**
   - [ ] `ls dirlink` should list the target directory contents unless `-l` is used.
   - [ ] `ls -l dirlink` should show the symlink itself; `ls -l dirlink/` should list the directory contents.
@@ -45,7 +45,7 @@ Compared against GNU `ls` with `LC_ALL=C`:
 - [ ] **Support option terminator `--` and bare `-`.** `ls -- -dash` should list `-dash`; bare `-` should be treated as an operand, not silently ignored.
 - [ ] **Return non-zero exit status on errors.** Invalid options, missing targets, and unreadable directories currently print to stderr but exit with status `0`. Match Unix `ls` error statuses (GNU `ls` returns `2` for these failures).
 - [ ] **Align multi-target headers with Unix `ls` behavior.** GNU `ls` prints headers only for directory sections and separates multiple directory sections with a blank line. The current implementation prints a header for every operand, including regular files; keep the current behavior only if Chunk 5 tests explicitly require it.
-- [ ] **Handle `-F` with `-l` and multi-target output consistently.** Suffixes must be appended to the displayed name without breaking long-format alignment or target headers.
+- [x] **Handle `-F` with `-l` and multi-target output consistently.** Suffixes must be appended to the displayed name without breaking long-format alignment or target headers.
 
 ## Edge Cases To Verify
 
@@ -53,7 +53,7 @@ Compared against GNU `ls` with `LC_ALL=C`:
 - [ ] Multiple files, multiple directories, and mixed file/directory targets.
 - [ ] Hidden files with `-a`, including `.` and `..` ordering.
 - [ ] Symlinks to files, symlinks to directories, and broken symlinks, both as entries and as operands.
-- [ ] Executable/non-executable files, directories, FIFOs, sockets, block devices, and character devices with `-F`.
+- [x] Executable/non-executable files, directories, FIFOs, sockets, block devices, and character devices with `-F`.
 - [ ] Setuid, setgid, sticky, read-only, and execute-only permission combinations with `-l`.
 - [ ] Recent and old modification times with `-l`.
 - [ ] Large files, device major/minor values, and multi-digit link counts with `-l` alignment.
